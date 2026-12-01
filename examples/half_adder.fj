@@ -1,0 +1,28 @@
+// Add two input bits. Emit the low sum bit, then the carry bit.
+// A jump through read uses input bit 53 as bit 5 of its target.
+    scratch;read
+read:
+    scratch;first_zero
+scratch:
+    ;
+    ;
+first_zero:                     // 128 or 160, selected by first input
+    read+w+8;read               // next dispatch base = 128 ^ 256
+first_one:
+    read+w+6;first_zero         // also select the carry-producing pair
+
+    pad 12
+zero_zero:                      // 384 or 416, selected by second input
+    2*w;carry_zero
+zero_one:
+    2*w+1;carry_zero
+one_zero:                       // 448 or 480
+    2*w+1;carry_zero
+one_one:
+    2*w;carry_one
+carry_zero:
+    2*w;stop
+carry_one:
+    2*w+1;stop
+stop:
+    scratch;stop

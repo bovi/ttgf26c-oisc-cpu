@@ -1,42 +1,34 @@
-![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
+# GF26c FlipJump CPU
 
-# Tiny Tapeout Verilog Project Template
+A one-instruction processor for a 1×1 Tiny Tapeout GF180 tile. Each instruction flips one bit anywhere in 8 KiB of external writable memory, then jumps through the following 16-bit word. The CPU executes on the ASIC with either a physical 23LC512 SRAM or an RP2040 serving memory over SPI.
 
-- [Read the documentation for project](docs/info.md)
+Two programs ship as assembly source and loadable RAM images. The 76-byte half-adder reads two input bits and emits sum and carry. The 4,640-byte GCD program uses the upstream standard library to compute the greatest common divisor of two numbers from 0 through 15. For inputs 12 and 9 it outputs 3 in about 0.55 seconds at 1 MHz in simulation. Both run through the same [demo-board driver](examples/demoboard.py). See the [datasheet](docs/info.md) for pins, loading, and board commands.
 
-## What is Tiny Tapeout?
+## Build a program
 
-Tiny Tapeout is an educational project that aims to make it easier and cheaper than ever to get your digital and analog designs manufactured on a real chip.
+Using Python with the upstream FlipJump assembler installed, run the following from the repository root. The converter expands the assembler's segments and relative jump words into the little-endian byte layout used by the SRAM.
 
-To learn more and get started, visit https://tinytapeout.com.
+```sh
+python -m pip install flipjump==1.5.0
+fj --asm --no_stl -w 16 examples/half_adder.fj -o /tmp/half_adder.fjm
+python tools/fjm_to_bin.py /tmp/half_adder.fjm /tmp/half_adder.bin
+cmp /tmp/half_adder.bin examples/half_adder.bin
+fj --asm -w 16 examples/gcd4.fj -o /tmp/gcd4.fjm
+python tools/fjm_to_bin.py /tmp/gcd4.fjm /tmp/gcd4.bin
+cmp /tmp/gcd4.bin examples/gcd4.bin
+```
 
-## Set up your Verilog project
+## Verify the design
 
-1. Add your Verilog files to the `src` folder.
-2. Edit the [info.yaml](info.yaml) and update information about your project, paying special attention to the `source_files` and `top_module` properties. If you are upgrading an existing Tiny Tapeout project, check out our [online info.yaml migration tool](https://tinytapeout.github.io/tt-yaml-upgrade-tool/).
-3. Edit [docs/info.md](docs/info.md) and add a description of your project.
-4. Adapt the testbench to your design. See [test/README.md](test/README.md) for more information.
+With Icarus Verilog installed, run the pin-level tests inside a Python virtual environment.
 
-The GitHub action will automatically build the ASIC files using [LibreLane](https://www.zerotoasiccourse.com/terminology/librelane/).
+```sh
+python -m pip install -r test/requirements.txt
+cd test
+make
+python -m cocotb_tools.check_results results.xml
+```
 
-## Enable GitHub actions to build the results page
+The GF26c GDS workflow uses the 1×1 outline from Tiny Tapeout support tools, followed by shuttle precheck and gate-level simulation. [Workflow](.github/workflows/gds.yaml)
 
-- [Enabling GitHub Pages](https://tinytapeout.com/faq/#my-github-action-is-failing-on-the-pages-part)
-
-## Resources
-
-- [FAQ](https://tinytapeout.com/faq/)
-- [Digital design lessons](https://tinytapeout.com/digital_design/)
-- [Learn how semiconductors work](https://tinytapeout.com/siliwiz/)
-- [Join the community](https://tinytapeout.com/discord)
-- [Build your design locally](https://www.tinytapeout.com/guides/local-hardening/)
-
-## What next?
-
-- [Submit your design to the next shuttle](https://app.tinytapeout.com/).
-- Edit [this README](README.md) and explain your design, how it works, and how to test it.
-- Share your project on your social network of choice:
-  - LinkedIn [#tinytapeout](https://www.linkedin.com/search/results/content/?keywords=%23tinytapeout) [@TinyTapeout](https://www.linkedin.com/company/100708654/)
-  - Mastodon [#tinytapeout](https://chaos.social/tags/tinytapeout) [@matthewvenn](https://chaos.social/@matthewvenn)
-  - X (formerly Twitter) [#tinytapeout](https://twitter.com/hashtag/tinytapeout) [@tinytapeout](https://twitter.com/tinytapeout)
-  - Bluesky [@tinytapeout.com](https://bsky.app/profile/tinytapeout.com)
+The local GF180 layout occupies 346.64 × 160.72 µm with 59.8% standard-cell utilization. Post-route timing met the 1 MHz constraint in all nine configured corners. RTL and powered gate-level simulations passed the same three pin-level tests.

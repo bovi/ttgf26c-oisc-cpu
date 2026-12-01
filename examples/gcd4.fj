@@ -1,0 +1,24 @@
+// Euclid's subtraction algorithm on two unsigned four-bit numbers, LSB first.
+stl.startup
+rep(4, i) bit.input_bit a+i*dw
+rep(4, i) bit.input_bit b+i*dw
+bit.if0 4, a, emit_b
+bit.if0 4, b, emit_a
+compare:
+    bit.cmp 4, a, b, reduce_b, emit_a, reduce_a
+reduce_b:
+    bit.sub 4, b, a
+    ;compare
+reduce_a:
+    bit.sub 4, a, b
+    ;compare
+emit_b:
+    rep(4, i) bit.output b+i*dw
+    stl.loop
+emit_a:
+    rep(4, i) bit.output a+i*dw
+    stl.loop
+a:
+    bit.vec 4
+b:
+    bit.vec 4
