@@ -46,31 +46,24 @@ An external Pico running the PIO/DMA SPI RAM emulator can also serve memory whil
 
 These package numbers are shared across GF26c projects. The functions and directions in the table apply when FlipJump is selected. Use the logical signal labels on the demo-board headers. [GF26c shuttle package map](https://github.com/TinyTapeout/tt-multiplexer/blob/4dcf93d/docs/INFO.md#gf180mcud-custom-pad-frame)
 
-| QFN64 pin | Signal | Direction | FlipJump use |
-|---|---|---|---|
-| 1 | ctrl_ena | In | Enable the selected Tiny Tapeout project. |
-| 2 | ctrl_sel_inc | In | Pulse to advance the shuttle's project address. |
-| 3 | ctrl_sel_rst_n | In | Drive low to reset the project-selection counter to zero. Pin 49 resets the CPU itself. |
-| 4–8 | Reserved | — | Reserved by the shuttle. |
-| 9 | UO0 | Out | Program output bit. Sample on output valid. |
-| 10 | UO1 | Out | Output valid, high for one CPU clock per bit. |
-| 11 | UO2 | Out | Halted, high until the next CPU reset. |
-| 12 | UO3 | Out | Input taken, high for one CPU clock. The sender can now advance UI0. |
-| 13 | UO4 | Out | Loader ready. Present the next byte when high. |
-| 14–16 | UO5–UO7 | Out | Driven low. |
-| 17, 32, 51, 64 | VDD IO | Power | I/O supply. |
-| 18–23, 25–30, 52–55, 57–62 | Analog I/O | — | Shared analog pads. FlipJump uses digital I/O only. |
-| 24, 56 | Analog supply | Power | Supply for the shuttle's analog circuitry. |
-| 31, 63 | VDD Core | Power | Core supply. |
-| 33 | UIO0 | In | SPI MISO from SRAM data out. |
-| 34 | UIO1 | Out | SPI MOSI to SRAM data in. |
-| 35 | UIO2 | Out | SPI clock to SRAM, 6 MHz during transfers at the 12 MHz design target. |
-| 36 | UIO3 | Out | Active-low SRAM chip select. Pull high when the project releases it. |
-| 37 | UIO4 | In | Load mode. Set before releasing reset. Lower to run the loaded program. |
-| 38 | UIO5 | In | Loader byte valid. Assert with the byte on UI0–UI7, then release when ready falls. |
-| 39–40 | UIO6–UIO7 | High impedance | Unused. |
-| 41 | UI0 | In | Loader D0. During execution, supplies the next input bit. |
-| 42–48 | UI1–UI7 | In | Loader bits D1–D7 in increasing pin order. |
-| 49 | u_rst_n | In | Synchronous active-low CPU reset. External RAM retains its contents. |
-| 50 | u_clk | In | CPU clock. The pre-silicon design target is 12 MHz. Use 1 MHz for initial board bring-up. |
-| Exposed pad | GND | Ground | Ground connection for core, I/O and analog grounds. |
+| Pin and signal | Function when FlipJump is selected |
+|---|---|
+| 9 · UO0 | Program output bit |
+| 10 · UO1 | Output valid for one CPU clock |
+| 11 · UO2 | Halted until CPU reset |
+| 12 · UO3 | Input taken for one CPU clock |
+| 13 · UO4 | Loader ready for a byte |
+| 14–16 · UO5–UO7 | Outputs held low |
+| 33 · UIO0 | MISO input from SRAM |
+| 34 · UIO1 | MOSI output to SRAM |
+| 35 · UIO2 | SCK output to SRAM |
+| 36 · UIO3 | Active-low CS output to SRAM |
+| 37 · UIO4 | LOAD input |
+| 38 · UIO5 | VALID input |
+| 39–40 · UIO6–UIO7 | Unused, high impedance |
+| 41 · UI0 | Loader D0 or program input bit |
+| 42–48 · UI1–UI7 | Loader inputs D1 through D7 |
+| 49 · u_rst_n | Synchronous active-low CPU reset |
+| 50 · u_clk | External CPU clock input |
+
+Pins 1, 2 and 3 control project selection (enable, increment and active-low selection reset, respectively). Pins 4–8 are reserved. Pins 18–23, 25–30, 52–55 and 57–62 are shared analog I/O and unused by FlipJump. The package supplies are I/O on pins 17, 32, 51 and 64, analog on 24 and 56, and core on 31 and 63. The exposed pad is the common ground.
