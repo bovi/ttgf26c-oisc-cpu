@@ -1,0 +1,41 @@
+// Advance a 16-bit Galois LFSR using feedback mask 0xb400.
+// Every 256 shifts, emit the XOR of the two state bytes, least-significant bit
+// first. Undo that XOR to continue from the same state. After 8 blocks, halt.
+stl.startup
+step:
+    bit.mov feedback, state
+    bit.shr 16, state
+    bit.if0 feedback, tick
+    bit.not state+15*dw
+    bit.not state+13*dw
+    bit.not state+12*dw
+    bit.not state+10*dw
+tick:
+    bit.inc 8, ticks
+    bit.if1 8, ticks, step
+    bit.xor 8, state, state+8*dw
+emit:
+    bit.output state
+    bit.ror 8, state
+    // Leave time for the host to poll the output latch between strobes.
+delay:
+    bit.inc 4, delay_count
+    bit.if1 4, delay_count, delay
+    bit.inc 3, emitted
+    bit.if1 3, emitted, emit
+    bit.xor 8, state, state+8*dw
+    bit.inc 3, epochs
+    bit.if1 3, epochs, step
+    stl.loop
+state:
+    bit.vec 16, 0xace1
+feedback:
+    bit.bit
+ticks:
+    bit.vec 8
+epochs:
+    bit.vec 3
+emitted:
+    bit.vec 3
+delay_count:
+    bit.vec 4

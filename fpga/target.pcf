@@ -1,0 +1,8 @@
+set_io clk 21
+set_io uart_rx_pin 9
+set_io uart_tx_pin 8
+# Harness J2.1 through J2.4
+set_io spi_sck 78
+set_io spi_mosi 79
+set_io spi_miso 80
+set_io spi_cs_n 81

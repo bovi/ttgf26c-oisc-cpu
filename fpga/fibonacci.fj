@@ -1,0 +1,20 @@
+// Read n and emit F(n) modulo 256, least significant bit first.
+// The two state bytes start at F(0) and F(1). Each addition exercises
+// the carry chain and discards overflow, as required for an 8-bit result.
+stl.startup
+rep(8, i) bit.input_bit count+i*dw
+again:
+    bit.if0 8, count, emit
+    bit.add 8, current, following
+    bit.swap 8, current, following
+    bit.dec 8, count
+    ;again
+emit:
+    rep(8, i) bit.output current+i*dw
+    stl.loop
+count:
+    bit.vec 8
+current:
+    bit.vec 8
+following:
+    bit.vec 8, 1

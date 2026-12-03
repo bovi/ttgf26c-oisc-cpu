@@ -32,3 +32,9 @@ python -m cocotb_tools.check_results results.xml
 The GF26c GDS workflow uses the 1×1 outline from Tiny Tapeout support tools, followed by shuttle precheck and gate-level simulation. [Workflow](.github/workflows/gds.yaml)
 
 The local GF180 layout occupies 346.64 × 160.72 µm with 59.8% standard-cell utilization. Post-route timing met the 1 MHz constraint in all nine configured corners. RTL and powered gate-level simulations passed the same three pin-level tests.
+
+The December 2026 ASIC build passed all 13 Tiny Tapeout prechecks. [Post-route metrics](docs/qualification/gf180-metrics.json) · [Precheck report](docs/qualification/gf180-precheck.md)
+
+## Run on two iCEsticks
+
+Board A runs the CPU at 1 MHz. Board B provides its 8 KiB of SPI RAM. Build both HX1K images with `make -C fpga`, or use the archived bitstreams from the 292-case hardware run. The bench guide covers wiring, flash backup and restoration, and running the tests through board A's UART. [Bench guide](docs/icestick-harness.md) · [Tested bitstreams and results](fpga/qualified/)

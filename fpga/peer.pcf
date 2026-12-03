@@ -1,0 +1,6 @@
+set_io clk 21
+# Harness J2.1 through J2.4. Keep CS deselected while A releases the bus.
+set_io spi_sck 78
+set_io spi_mosi 79
+set_io spi_miso 80
+set_io -pullup yes spi_cs_n 81
