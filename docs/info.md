@@ -8,27 +8,43 @@ For output, flipping bit 32 emits zero and flipping bit 33 emits one. Sample the
 
 ## How to test
 
-Select the project on the demo board. Copy the repository's `examples/demoboard.py` and `examples/half_adder.bin` to the RP2040 MicroPython filesystem. Use ASIC control mode. In the following REPL example, `tt` is the demo-board object with the project selected.
+Select FlipJump and put the demo board in ASIC control mode. Copy `examples/demoboard.py`, `examples/half_adder.bin` and `examples/gcd4.bin` to the root of the RP2040 MicroPython filesystem. The driver manually clocks the CPU and uses an 8 KiB byte array to emulate SPI RAM. At the REPL, `tt` is the demo-board object.
 
 ```python
 import demoboard
 demoboard.run(tt, inputs=(1, 1))  # [0, 1] = sum 0, carry 1
 demoboard.run(tt, inputs=(1, 0))  # [1, 0] = sum 1, carry 0
-```
 
-To calculate a greatest common divisor, also copy `examples/gcd4.bin` to the board. Supply the four bits of each number least-significant first. The software-stepped driver takes longer than a free-running ASIC clock.
-
-```python
 bits = [(n >> i) & 1 for n in (12, 9) for i in range(4)]
 result = demoboard.run(tt, "gcd4.bin", bits, limit=3000000)
 sum(bit << i for i, bit in enumerate(result))  # 3
 ```
 
-The default driver manually clocks the ASIC and responds as SPI RAM from an 8 KiB RP2040 byte array. With external SRAM connected, pass `emulate=False` to upload the same image using the ASIC loader. The driver releases the bidirectional pins and holds the project in reset when it returns.
+With a physical SRAM connected, pass `emulate=False` to load and run the same image. In both modes the driver releases the bidirectional pins and holds the CPU in reset when it returns.
+
+### Load a program with an independent host
+
+1. Set LOAD (UIO4) high and VALID (UIO5) low. Hold reset low for at least four rising clock edges, then release reset while the clock is low.
+2. When READY (UO4) is high, drive the next byte on UI0–UI7 and raise VALID. Keep the byte stable until READY falls. Lower VALID, then wait for READY to rise after the SPI write.
+3. Repeat for up to 8,192 bytes, starting at byte address zero. With VALID low, lower LOAD to execute from bit address zero. To run an image already in RAM, keep LOAD and VALID low throughout reset.
+
+### Run with a continuous clock
+
+The pre-silicon target is 12 MHz. Start board bring-up at 1 MHz. With a preloaded physical SRAM, hold LOAD and VALID low, release the RP2040 MISO driver and arm hardware capture for the single-clock I/O strobes. At 12 MHz each strobe lasts about 83 ns.
+
+Stop the automatic clock, assert reset and drive the clock low. Issue at least four manual pulses with `tt.clock_project_once()`. Hold the clock low while releasing reset. Once the reset pin has settled high, use `tt.clock_project_PWM(12_000_000)` for the target speed and verify the reported frequency. Use `tt.clock_project_stop()` after halt. Repeat the reset sequence when reselecting FlipJump. [Demo-board clock controls](https://github.com/TinyTapeout/tt-micropython-firmware/blob/main/src/ttboard/demoboard.py)
+
+## External hardware
+
+Use a 3.3 V 23LC512-compatible SPI SRAM with 16-bit byte addresses and a common ground. Connect SRAM SO to UIO0, SI to UIO1, SCK to UIO2 and active-low CS to UIO3. Hold the SRAM’s HOLD pin high and pull CS high so that the SRAM is deselected when the project releases the pins.
+
+The CPU uses SPI mode 0, MSB first. Each byte access has its own 32-clock frame with command 0x03 (read) or 0x02 (write). SCK runs at half the CPU clock during transfers. At 12 MHz this gives 6 MHz SCK and at least eight CPU clocks (about 667 ns) with CS high between frames. [Frequency qualification](https://github.com/bovi/ttgf26c-oisc-cpu/tree/main/docs/qualification/12mhz)
+
+An external Pico running the PIO/DMA SPI RAM emulator can also serve memory while the CPU runs continuously. With its default configuration, connect UIO1, UIO2 and UIO3 to GP2, GP3 and GP4 respectively, and UIO0 to GP5. Share ground and release the demo-board RP2040’s MISO driver. Preload the emulator or use the ASIC loader. Reset at idle, or restart the emulator after a mid-frame abort. [SPI RAM emulator](https://github.com/MichaelBell/spi-ram-emu)
 
 ### GF26c QFN64 package pins
 
-The GF26c package fixes the connection from each numbered lead to a shared Tiny Tapeout signal. Selecting a design determines how that signal is used. For example, pin 9 connects to UO0 for every design and carries a program output bit when FlipJump is selected. Directions below are from the chip's perspective with FlipJump selected. On a demo board, use the logical signal labels on the headers. [GF26c shuttle package map](https://github.com/TinyTapeout/tt-multiplexer/blob/4dcf93d/docs/INFO.md#gf180mcud-custom-pad-frame)
+These package numbers are shared across GF26c projects. The functions and directions in the table apply when FlipJump is selected. Use the logical signal labels on the demo-board headers. [GF26c shuttle package map](https://github.com/TinyTapeout/tt-multiplexer/blob/4dcf93d/docs/INFO.md#gf180mcud-custom-pad-frame)
 
 | QFN64 pin | Signal | Direction | FlipJump use |
 |---|---|---|---|
@@ -48,7 +64,7 @@ The GF26c package fixes the connection from each numbered lead to a shared Tiny 
 | 31, 63 | VDD Core | Power | Core supply. |
 | 33 | UIO0 | In | SPI MISO from SRAM data out. |
 | 34 | UIO1 | Out | SPI MOSI to SRAM data in. |
-| 35 | UIO2 | Out | SPI clock to SRAM, 500 kHz during transfers at a 1 MHz CPU clock. |
+| 35 | UIO2 | Out | SPI clock to SRAM, 6 MHz during transfers at the 12 MHz design target. |
 | 36 | UIO3 | Out | Active-low SRAM chip select. Pull high when the project releases it. |
 | 37 | UIO4 | In | Load mode. Set before releasing reset. Lower to run the loaded program. |
 | 38 | UIO5 | In | Loader byte valid. Assert with the byte on UI0–UI7, then release when ready falls. |
@@ -56,15 +72,5 @@ The GF26c package fixes the connection from each numbered lead to a shared Tiny 
 | 41 | UI0 | In | Loader D0. During execution, supplies the next input bit. |
 | 42–48 | UI1–UI7 | In | Loader bits D1–D7 in increasing pin order. |
 | 49 | u_rst_n | In | Synchronous active-low CPU reset. External RAM retains its contents. |
-| 50 | u_clk | In | CPU clock, nominally 1 MHz. |
+| 50 | u_clk | In | CPU clock. The pre-silicon design target is 12 MHz. Use 1 MHz for initial board bring-up. |
 | Exposed pad | GND | Ground | Ground connection for core, I/O and analog grounds. |
-
-For an independent host, hold reset low for at least four rising clock edges with load mode already set and valid low. Release reset. While ready is high, present a byte and raise valid. When ready falls the byte has been captured. Lower valid and wait for ready to rise again after the SPI write. The first byte goes to address zero and each following byte advances the address by one. Supply up to 8192 bytes. Lower load mode with valid low to execute. For preloaded memory, hold load mode and valid low throughout reset. Drive both control inputs to defined levels.
-
-## External hardware
-
-Use a 3.3 V 23LC512-compatible SPI SRAM with 16-bit byte addresses. Connect common ground, chip select, clock, MOSI and MISO. Hold the SRAM's HOLD input high and pull CS high when the design is deselected. The ASIC uses SPI mode 0, MSB first, with a separate 0x03 read or 0x02 write transaction for each byte. Each transaction has 32 clock edges of each polarity. The documented 1 MHz project clock produces 500 kHz SCK and at least 8 µs with CS high between frames.
-
-Michael Bell's PIO/DMA RP2040 emulator can also serve this bus at a free-running clock. Its PIO program expects MOSI, SCK and CS on consecutive GPIOs. On a separate Pico with the emulator's default pin configuration, connect UIO1 to GP2, UIO2 to GP3, UIO3 to GP4 and UIO0 to GP5. Use common ground and keep the demo-board RP2040's MISO driver disabled. Either load RAM through the ASIC or preload the emulator before releasing ASIC reset. The upstream emulator documents limitations on aborted SPI transactions, so reset at idle or restart the emulator after a mid-frame abort. [SPI RAM emulator](https://github.com/MichaelBell/spi-ram-emu)
-
-On the standard TT RP2040 mapping, the corresponding onboard GPIOs are 22 (MOSI), 23 (SCK), 24 (CS) and 21 (MISO). The supplied MicroPython driver uses logical TT pins and works independently of a Pico SDK firmware build. [TT board pin mapping](https://tinytapeout.com/specs/pinouts/)

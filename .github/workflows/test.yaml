@@ -45,4 +45,3 @@ jobs:
           path: |
             test/tb.fst
             test/results.xml
-            test/output/*

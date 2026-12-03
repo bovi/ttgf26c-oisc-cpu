@@ -1,0 +1,18 @@
+read_verilog project.v spi_ram_byte.v
+hierarchy -top tt_um_bovi_flipjump
+proc
+flatten
+opt -nodffe -nosdff
+techmap
+opt -nodffe -nosdff
+write_json orig.json
+design -reset
+read_liberty -ignore_miss_dir -ignore_miss_func cells.lib
+read_verilog tt_um_bovi_flipjump.nl.v
+hierarchy -top tt_um_bovi_flipjump
+flatten
+proc
+opt -nodffe -nosdff
+techmap
+opt -nodffe -nosdff
+write_json gate.json

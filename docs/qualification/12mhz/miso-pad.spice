@@ -1,0 +1,22 @@
+GF26c gf180mcu_ocd_io__bi_24t MISO input receiver at the slow corner
+.include models/design.ngspice
+.lib models/sm141064.ngspice ss
+.lib models/sm141064.ngspice res_ss
+.lib models/sm141064.ngspice diode_ss
+.lib models/sm141064.ngspice moscap_ss
+.include pad.spice
+.temp 125
+.param c_y=0.606994p input_slew=2n
+Vcore core 0 2.97
+Vio io 0 2.97
+* input_slew specifies 10%-90% at the physical pad.
+Vsignal pad 0 PULSE(0 2.97 50n {input_slew/0.8} {input_slew/0.8} 90n 250n)
+* Pin order A CS DVDD DVSS IE OE PAD PD PU SL VDD VSS Y
+Xdut 0 0 io 0 core 0 pad 0 0 0 core 0 y gf180mcu_ocd_io__bi_24t
+Cy y 0 {c_y}
+.tran 20p 230n
+.meas tran rise_delay trig v(pad) val=1.485 rise=1 targ v(y) val=1.485 rise=1
+.meas tran fall_delay trig v(pad) val=1.485 fall=1 targ v(y) val=1.485 fall=1
+.meas tran rise_slew trig v(y) val=0.297 rise=1 targ v(y) val=2.673 rise=1
+.meas tran fall_slew trig v(y) val=2.673 fall=1 targ v(y) val=0.297 fall=1
+.end

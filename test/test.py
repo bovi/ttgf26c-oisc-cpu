@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
+import os
 from pathlib import Path
 
 import cocotb
-from cocotb.triggers import Timer
+from cocotb.triggers import FallingEdge, Timer
+from fpga.edge_cases import edge_cases
 
 
 class Board:
-    """Exercise only package pins, with a byte-mode serial SRAM behind them."""
+    """Drive the tile pins and model byte-mode SPI SRAM."""
 
     def __init__(self, dut):
         self.dut = dut
@@ -20,18 +22,34 @@ class Board:
         self.controls = 0
         self.inputs = []
         self.outputs = []
+        self.half_period_ps = round(500_000_000_000 / int(os.environ["CPU_HZ"]))
+        self.miso_return_ns = int(os.environ["MISO_RETURN_NS"])
+        self.dut._log.info("CPU half-period %d ps, SCK falling to MISO valid %d ns",
+                           self.half_period_ps, self.miso_return_ns)
+
+    async def return_sram_bit(self, value):
+        # Launch from the observed SCK edge. A late return must miss the
+        # CPU's sampling edge even if MISO arrives during the following tick.
+        await FallingEdge(self.dut.ram_sck)
+        if self.miso_return_ns:
+            await Timer(self.miso_return_ns, unit="ns")
+        self.miso = value
+        self.dut.uio_in.value = self.controls | self.miso
 
     async def tick(self):
         d = self.dut
         d.uio_in.value = self.controls | self.miso
-        await Timer(500, unit="ns")
+        await Timer(self.half_period_ps, unit="ps")
         d.clk.value = 1
-        await Timer(500, unit="ns")
+        await Timer(self.half_period_ps, unit="ps")
         pins = int(d.uio_out.value)
         sck = (pins >> 2) & 1
         if pins & 8:
             assert not sck
             self.idle += 1
+            if self.frame is not None and not d.rst_n.value and self.clocks < 32:
+                # Synchronous reset can release CS before a full command arrives.
+                self.frame = None
             if self.frame is not None:
                 assert self.clocks == 32
                 command, address, data = self.frame >> 24, (self.frame >> 8) & 65535, self.frame & 255
@@ -51,9 +69,11 @@ class Board:
                 self.clocks += 1
                 if self.clocks == 24:
                     self.address = self.frame & 65535
+                    self.reading = self.frame >> 16 == 3
                     assert self.address < len(self.mem)
-            elif self.sck and not sck and 24 <= self.clocks < 32:
-                self.miso = (self.mem[self.address] >> (31 - self.clocks)) & 1
+                if 24 <= self.clocks < 32 and self.reading:
+                    bit = (self.mem[self.address] >> (31 - self.clocks)) & 1
+                    cocotb.start_soon(self.return_sram_bit(bit))
         self.sck = sck
         status = int(d.uo_out.value)
         if status & 2:
@@ -72,7 +92,7 @@ class Board:
         d.rst_n.value = 0
         d.ui_in.value = 0
         d.clk.value = 0
-        await Timer(500, unit="ns")
+        await Timer(self.half_period_ps, unit="ps")
         for _ in range(5):
             await self.tick()
         assert int(d.uio_oe.value) == 0x0e
@@ -155,3 +175,18 @@ async def euclidean_gcd(dut):
     await board.wait_pin(4, limit=2000000)
     assert not board.inputs
     assert board.outputs == [1, 1, 0, 0]  # gcd(12, 9) = 3, LSB first
+
+
+@cocotb.test()
+async def architectural_edge_cases(dut):
+    board = Board(dut)
+    for name, image, inputs, expected in edge_cases():
+        # The empty image case boots the preceding program's modified SRAM.
+        board.mem[:len(image)] = image
+        board.inputs = list(inputs)
+        board.outputs.clear()
+        await board.reset()
+        dut.ui_in.value = inputs[0] if inputs else 0
+        await board.wait_pin(4, limit=20000)
+        assert not board.inputs, name
+        assert board.outputs == expected, name

@@ -6,8 +6,8 @@ module peer (
     input wire clk, spi_sck, spi_mosi, spi_cs_n,
     output wire spi_miso
 );
-    // The two sticks have independent oscillators. Sample the slower SPI bus
-    // in the peer's 12 MHz domain and detect edges on the synchronized clock.
+    // The two sticks have independent oscillators. Sample the SPI bus in the
+    // peer clock domain and detect edges on the synchronized SPI clock.
     reg [2:0] sck = 0;
     reg [1:0] cs_n = 2'b11, mosi = 0;
     always @(posedge clk) begin

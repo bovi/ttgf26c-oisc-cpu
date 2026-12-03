@@ -102,7 +102,8 @@ def check_program(fd, name, image, input_bits, expected, timeout=5, checkpoints=
             break
         if elapsed >= timeout:
             raise TimeoutError(f"{name} failed to halt, status=0x{status:02x}, inputs={taken}, outputs={count}")
-        time.sleep(0.05 if timeout > 10 else 0.01)
+        # At 12 MHz successive soak bits can be only 65 ms apart.
+        time.sleep(0.005 if checkpoints else 0.01)
     if not checkpoints:
         bits = [(output >> index) & 1 for index in range(min(count, 8))]
     if taken != len(input_bits) or count != len(expected) or bits != expected:

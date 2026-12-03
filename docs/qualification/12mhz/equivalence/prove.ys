@@ -1,0 +1,11 @@
+read_json orig-comb.json
+read_json gate-comb.json
+read_verilog reachable.v
+design -save full
+prep -top step -flatten
+sat -verify -set-def-inputs -prove ok 1 -show-inputs -dump_vcd step-cex.vcd
+design -load full
+prep -top base -flatten
+sat -verify -seq 3 -set-init-def -set-def-inputs -set-at 1 rst_n 0 -set-at 2 rst_n 0 -prove-skip 2 -prove related 1 -show-inputs -dump_vcd base-cex.vcd
+# Force a real SPI read after reset as a reachability cross-check.
+sat -seq 6 -set-init-def -set-def-inputs -set rst_n 1 -set-at 1 rst_n 0 -set-at 2 rst_n 0 -set uio_in 0 -set-at 6 gate_spi_probe 4 -show gate_spi_probe -show related -show rst_n -dump_vcd read-cover.vcd

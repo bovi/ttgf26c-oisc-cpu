@@ -1,0 +1,32 @@
+GF26c gf180mcu_ocd_io__bi_24t SCK driver and IE=0 reference at the slow corner
+* models points to gf180mcuD/libs.tech/ngspice from the shuttle release.
+* pad.spice is the upstream netlist/layout/gf180mcu_ocd_io__bi_24t.spice.
+.include models/design.ngspice
+.lib models/sm141064.ngspice ss
+.lib models/sm141064.ngspice res_ss
+.lib models/sm141064.ngspice diode_ss
+.lib models/sm141064.ngspice moscap_ss
+.include pad.spice
+.temp 125
+.param c_pad=33.717083p c_y=0.654114p
+Vcore core 0 2.97
+Vio io 0 2.97
+* The STA 10%-90% slew at SCK driver A is 3.729849 ns up, 2.303164 ns down.
+Vsignal a 0 PULSE(0 2.97 50n 4.66231125n 2.878955n 90n 200n)
+* Pin order A CS DVDD DVSS IE OE PAD PD PU SL VDD VSS Y
+Xdut a 0 io 0 core core pad 0 0 0 core 0 y gf180mcu_ocd_io__bi_24t
+Xreference a 0 io 0 0 core ref 0 0 0 core 0 yr gf180mcu_ocd_io__bi_24t
+Cpad pad 0 {c_pad}
+Cref ref 0 {c_pad}
+Cy y 0 {c_y}
+Cyr yr 0 {c_y}
+.tran 20p 200n
+.meas tran rise_delay trig v(a) val=1.485 rise=1 targ v(pad) val=1.485 rise=1
+.meas tran ref_rise_delay trig v(a) val=1.485 rise=1 targ v(ref) val=1.485 rise=1
+.meas tran fall_delay trig v(a) val=1.485 fall=1 targ v(pad) val=1.485 fall=1
+.meas tran ref_fall_delay trig v(a) val=1.485 fall=1 targ v(ref) val=1.485 fall=1
+.meas tran rise_slew trig v(pad) val=0.297 rise=1 targ v(pad) val=2.673 rise=1
+.meas tran fall_slew trig v(pad) val=2.673 fall=1 targ v(pad) val=0.297 fall=1
+.meas tran receiver_low find v(y) at=192n
+.meas tran receiver_high find v(y) at=130n
+.end

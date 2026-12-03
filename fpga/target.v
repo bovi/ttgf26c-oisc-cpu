@@ -6,6 +6,11 @@ module target (
     input wire clk, uart_rx_pin, spi_miso,
     output wire uart_tx_pin, spi_sck, spi_mosi, spi_cs_n
 );
+`ifdef CPU_12MHZ
+    wire cpu_clk = clk;
+    // The host logic sees the previous CPU edge's registered strobes.
+    wire sample = 1'b1;
+`else
     reg [2:0] divider = 0;
     reg cpu_clk = 0;
     wire sample = divider == 5 && cpu_clk;
@@ -15,6 +20,7 @@ module target (
             cpu_clk <= !cpu_clk;
         end else divider <= divider + 1'b1;
     end
+`endif
 
     reg enabled = 0, reset_n = 0, loading = 0, valid = 0;
     reg [7:0] data = 0;
@@ -50,7 +56,7 @@ module target (
             reply_bytes <= reply_bytes - 1'b1;
         end
 
-        // Sample strobes halfway between consecutive rising CPU edges.
+        // Capture each one-cycle CPU strobe once.
         if (sample && reset_n && !loading) begin
             if (status[3]) begin
                 data <= data >> 1;
